@@ -285,11 +285,18 @@ export const CameraCanvas: React.FC<CameraCanvasProps> = ({
           audio: false
         });
 
-        if (isCancelled) return;
+        if (isCancelled) {
+          stream.getTracks().forEach(t => t.stop());
+          return;
+        }
 
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play();
+          if (isCancelled) {
+            stream.getTracks().forEach(t => t.stop());
+            return;
+          }
           setCameraActive(true);
         }
 
@@ -340,19 +347,20 @@ export const CameraCanvas: React.FC<CameraCanvasProps> = ({
         }
 
         // 3. Camera Pipelining across Hands & FaceMesh
+        if (isCancelled) return;
         const CameraClass = (window as any).Camera;
         let frameCount = 0;
         if (CameraClass && videoRef.current) {
           cameraInstance = new CameraClass(videoRef.current, {
             onFrame: async () => {
-              if (!videoRef.current) return;
+              if (isCancelled || !videoRef.current) return;
               frameCount++;
               // Send every frame to Hands for maximum 60fps drawing responsiveness
-              if (handsInstance) {
+              if (handsInstance && !isCancelled) {
                 await handsInstance.send({ image: videoRef.current });
               }
               // Send alternate frames to FaceMesh to maintain 60 FPS without GPU contention
-              if (faceMeshInstance && frameCount % 2 === 0) {
+              if (faceMeshInstance && !isCancelled && frameCount % 2 === 0) {
                 await faceMeshInstance.send({ image: videoRef.current });
               }
             },
@@ -373,6 +381,12 @@ export const CameraCanvas: React.FC<CameraCanvasProps> = ({
       isCancelled = true;
       if (cameraInstance) {
         try { cameraInstance.stop(); } catch {}
+      }
+      if (handsInstance && typeof handsInstance.close === 'function') {
+        try { handsInstance.close(); } catch {}
+      }
+      if (faceMeshInstance && typeof faceMeshInstance.close === 'function') {
+        try { faceMeshInstance.close(); } catch {}
       }
       if (stream) {
         stream.getTracks().forEach(t => t.stop());

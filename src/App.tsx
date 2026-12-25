@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   GameMode, 
   Stroke, 
@@ -111,10 +111,12 @@ export const App: React.FC = () => {
   ];
 
 
+  const handleModeChangeRef = useRef<(mode: GameMode) => void>(() => {});
+
   const handleNextMode = useCallback(() => {
     const currentIndex = allModes.indexOf(currentMode);
     const nextMode = allModes[(currentIndex + 1) % allModes.length];
-    handleModeChange(nextMode);
+    handleModeChangeRef.current(nextMode);
     soundService.playColorSwitch();
   }, [currentMode]);
 
@@ -296,6 +298,7 @@ export const App: React.FC = () => {
       speechService.speak('Sign or write your name in the air, it will be printed on your certificate!');
     }
   };
+  handleModeChangeRef.current = handleModeChange;
 
 
   return (
